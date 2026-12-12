@@ -90,9 +90,11 @@ button {
 }
 button:active { transform: translateY(2px); }
 button.main { background: var(--ink); color: #fff; }
+#sound { align-self: center; width: auto; min-height: 44px; border-color: transparent; background: none; font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 4px; }
 #pump { min-height: 88px; font-size: 1.5rem; }
 button:focus-visible { outline: 4px solid var(--paper); outline-offset: 2px; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+body[data-state="ready"] .note:empty { display: none; }
 .note { min-height: 1.5em; font-size: 0.9375rem; font-weight: 700; text-align: center; }
 
 /* 뽑기 카드 */
@@ -121,6 +123,8 @@ button:focus-visible { outline: 4px solid var(--paper); outline-offset: 2px; }
   #code li { min-height: 28px; padding-block: 1px; }
   #pump { min-height: 64px; }
   #card { min-height: 180px; }
+  #sound { min-height: 36px; padding-block: 4px; }
+  h1 { font-size: 2.5rem; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   main { display: grid; grid-template-columns: 1fr 1fr; align-content: center; max-width: 820px; gap: 8px 18px; }
@@ -161,6 +165,7 @@ button:focus-visible { outline: 4px solid var(--paper); outline-offset: 2px; }
   <section class="panel" id="ready-actions">
     <button class="main" id="start-shake" type="button">흔들어서 털기</button>
     <button id="start-button" type="button">버튼으로 털기</button>
+    <button id="sound" type="button" aria-pressed="true">소리 켜짐</button>
   </section>
 
   <section class="panel" id="play-actions" hidden>
@@ -201,7 +206,7 @@ const LINES = [
   ["return 퇴근 || 회의;", "return 퇴근;"],
 ];
 const BUGS = ["🐛", "🐞", "🪲", "🐜"];
-const EXCUSES = ["저 기능인데요?", "어제는 됐는데!", "제 자리에선 돼요!", "재부팅 해 봐요!", "내일 다시 올게!", "캐시 때문이에요!", "월세 냈는데!", "억울해요!"];
+const EXCUSES = ["저 기능인데요?", "push 안 했는데요?", "Pages는 1~2분 걸려요!", "main에 바로 합쳤어요!", "어제는 됐는데!", "제 자리에선 돼요!", "재부팅 해 봐요!", "내일 다시 올게!", "캐시 때문이에요!", "월세 냈는데!", "억울해요!"];
 
 const COMMITS = {
   common: [
@@ -312,6 +317,70 @@ function launchBug() {
   setTimeout(() => bug.remove(), talks ? 1500 : 950);
 }
 
+/* ── 효과음: 소리 파일 없이 브라우저가 직접 만듦 ── */
+let audio = null, speaker = null, soundOn = true;
+try { soundOn = localStorage.getItem("bug-shake-sound") !== "off"; } catch {}
+
+function wakeSound() {   // 아이폰은 버튼을 누른 순간에만 소리를 켤 수 있음
+  if (!soundOn) return;
+  try {
+    if (!audio) {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      const limiter = audio.createDynamicsCompressor();   // 소리가 겹쳐도 찢어지지 않게
+      speaker = audio.createGain();
+      speaker.gain.value = 0.5;
+      speaker.connect(limiter).connect(audio.destination);
+    }
+    if (audio.state !== "running") audio.resume().catch(() => {});
+  } catch { audio = null; }
+}
+
+// 음 하나: from 높이에서 to 높이로, delay 초 뒤에 length 초 동안
+function note(from, to, length, { type = "sine", volume = 0.5, delay = 0 } = {}) {
+  if (!soundOn || !audio || audio.state !== "running") return;
+  const at = audio.currentTime + delay;
+  const tone = audio.createOscillator(), fade = audio.createGain();
+  tone.type = type;
+  tone.frequency.setValueAtTime(from, at);
+  tone.frequency.exponentialRampToValueAtTime(to, at + length);
+  fade.gain.setValueAtTime(0.0001, at);
+  fade.gain.exponentialRampToValueAtTime(volume, at + 0.012);
+  fade.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  tone.connect(fade).connect(speaker);
+  tone.start(at);
+  tone.stop(at + length + 0.02);
+}
+
+const SOUND = {
+  count: () => note(520, 520, 0.12, { type: "triangle" }),
+  go: () => note(1040, 1040, 0.3, { type: "triangle" }),
+  pop() {   // 뿅! 게이지가 찰수록 높아짐
+    const base = 300 + gauge * 4 + Math.random() * 60;
+    note(base, base * 3, 0.13, { volume: 0.6 });
+  },
+  fix: () => { note(1320, 1320, 0.09, { type: "triangle", volume: 0.35 }); note(1760, 1760, 0.16, { type: "triangle", volume: 0.35, delay: 0.07 }); },
+  drum() {   // 두구두구두구
+    for (let i = 0; i < 20; i++) note(150, 70, 0.07, { type: "triangle", volume: 0.25 + i * 0.025, delay: i * 0.062 });
+  },
+  common: () => [523, 784].forEach((f, i) => note(f, f, 0.22, { type: "triangle", delay: i * 0.12 })),
+  rare: () => [523, 659, 784, 1047, 1319].forEach((f, i) => note(f, f, 0.3, { type: "triangle", delay: i * 0.09 })),
+  legend() {   // 빰빰빰 빠아암 빰 빠아아암!
+    const tune = [[392, 0, .13], [392, .16, .13], [392, .32, .13], [523, .48, .42], [466, .92, .2], [523, 1.14, .2], [659, 1.36, 1.1]];
+    for (const [f, delay, length] of tune) {
+      note(f, f, length, { type: "sawtooth", volume: 0.3, delay });
+      note(f * 1.5, f * 1.5, length, { type: "sawtooth", volume: 0.16, delay });
+      note(f / 2, f / 2, length, { type: "triangle", volume: 0.4, delay });
+    }
+    [1319, 1568, 2093, 2637].forEach((f, i) => note(f, f, 0.5, { volume: 0.22, delay: 1.5 + i * 0.1 }));
+  },
+  lose: () => [[392, 370], [370, 349], [349, 330], [330, 196]].forEach(([a, b], i) => note(a, b, i === 3 ? 0.8 : 0.26, { type: "sawtooth", volume: 0.25, delay: i * 0.28 })),
+};
+
+function showSound() {
+  $("sound").textContent = soundOn ? "소리 켜짐" : "소리 꺼짐";
+  $("sound").setAttribute("aria-pressed", String(soundOn));
+}
+
 /* ── 흔들기 센서 ── */
 function onMotion(event) {
   let a = event.acceleration;
@@ -346,6 +415,7 @@ async function start(wanted) {
   if (state !== "ready") return;
   const mine = ++round;
   state = "asking";
+  wakeSound();
   const sensor = wanted === "shake" ? await askSensor() : "none";
 
   mode = wanted; gauge = 0; left = LIMIT; hits = 0; jolt = 0;
@@ -363,12 +433,14 @@ async function start(wanted) {
 
   for (const n of [3, 2, 1]) {
     $("pump").textContent = String(n);
+    SOUND.count();
     await wait(650);
     if (mine !== round) return;
   }
   if (mode === "shake" && !sensorWorks) useButton("흔들기 신호가 없어서 버튼으로 해요.");
   $("pump").textContent = mode === "shake" ? "흔들어요! (눌러도 돼요)" : "마구 누르기!";
   setState("play");
+  SOUND.go();
   $("pump").focus({ preventScroll: true });
   before = performance.now();
   requestAnimationFrame(tick);
@@ -379,7 +451,10 @@ function hit(amount) {
   hits += 1;
   jolt = 1;
   launchBug();
+  const step = 100 / LINES.length, linesBefore = Math.floor(gauge / step);
   gauge = Math.min(100, gauge + amount);
+  SOUND.pop();
+  if (Math.floor(gauge / step) > linesBefore) SOUND.fix();
   if (mode === "button") buzz(12);
   if (gauge >= 100) finish(true);
 }
@@ -417,12 +492,14 @@ async function finish(won) {
     $("card").className = "";
     $("card").dataset.grade = "closed";
     $("subject").textContent = "?";
+    SOUND.drum();
     buzz([40, 60, 40, 60, 40, 60, 40]);
     await wait(calm.matches ? 300 : 1300);
     if (mine !== round || state !== "win") return;
     $("card").dataset.grade = grade;
     $("card").className = "open";
     $("grade").textContent = GRADE_NAME[grade];
+    SOUND[grade]();
     $("subject").textContent = subject;
     $("detail").textContent = detail;
     $("result-title").textContent = { common: "커밋 하나 나왔어요", rare: "오, 레어 커밋!", legend: "전설의 커밋이 나왔어요!!" }[grade];
@@ -434,6 +511,7 @@ async function finish(won) {
     $("result-title").textContent = "버그가 이겼어요";
     $("result-text").textContent = `벌레 ${remain}마리가 눌러앉았어요. 멈추면 기어 돌아오니까 쉬지 말고 흔들어요.`;
     buzz(200);
+    SOUND.lose();
     await wait(700);
     if (mine !== round) return;
   }
@@ -497,6 +575,12 @@ async function copy(text, done) {
 /* ── 버튼 연결 ── */
 $("start-shake").addEventListener("click", () => start("shake"));
 $("start-button").addEventListener("click", () => start("button"));
+$("sound").addEventListener("click", () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem("bug-shake-sound", soundOn ? "on" : "off"); } catch {}
+  showSound();
+  wakeSound();
+});
 $("pump").addEventListener("pointerdown", () => hit(PUMP));
 $("pump").addEventListener("click", (e) => { if (e.detail === 0) hit(PUMP); });   // 화면 낭독기용
 $("pump").addEventListener("contextmenu", (e) => e.preventDefault());
@@ -514,6 +598,7 @@ $("again").addEventListener("click", () => {
   setState("ready"); draw(); say("");
   $("start-shake").focus({ preventScroll: true });
 });
+showSound();
 draw();
 </script>
 </body>
