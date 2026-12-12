@@ -47,13 +47,6 @@ h1 { font-size: clamp(2.5rem, 14vw, 3.75rem); font-weight: 900; line-height: 1.0
 h2 { font-size: 1.625rem; font-weight: 900; line-height: 1.25; letter-spacing: -0.03em; outline: none; }
 .lead { font-size: 1.0625rem; font-weight: 600; }
 
-/* 게이지 */
-.score { display: flex; justify-content: space-between; align-items: baseline; font-variant-numeric: tabular-nums; }
-.score strong { font-size: 2.25rem; font-weight: 900; line-height: 1.1; }
-.score span { font-size: 1.125rem; font-weight: 800; }
-.gauge { height: 26px; border: 3px solid var(--ink); border-radius: 13px; background: var(--paper); overflow: hidden; }
-#bar { width: 100%; height: 100%; background: var(--sun); transform: scaleX(0); transform-origin: left; }
-
 /* 코드 */
 #code {
   margin: 0; padding: 12px 0;
@@ -75,7 +68,6 @@ body[data-state="play"] #code .bad .bug, body[data-state="ready"] #code .bad .bu
 #sky { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
 .fly { position: absolute; display: flex; align-items: center; gap: 4px; font-size: 2.25rem; line-height: 1; animation: fly .95s cubic-bezier(.2,.6,.5,1) forwards; }
 .fly i { display: block; font-style: normal; animation: spin .95s linear forwards; }
-.fly b { padding: 4px 9px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); font-size: 0.875rem; line-height: 1.3; white-space: nowrap; }
 @keyframes fly { 30% { opacity: 1; } to { transform: translate(var(--x), var(--y)); opacity: .2; } }
 @keyframes spin { to { transform: rotate(var(--r)) scale(1.4); } }
 
@@ -104,7 +96,7 @@ body[data-state="ready"] .note:empty { display: none; }
   border: 4px solid var(--ink); border-radius: 20px;
   background: var(--paper);
 }
-#card .grade { align-self: flex-start; padding: 3px 12px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 0.9375rem; font-weight: 800; }
+#card .grade { align-self: flex-start; padding: 3px 12px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 1.5rem; font-weight: 900; }
 #card .subject { font: 800 1.375rem/1.4 ui-monospace, "SF Mono", Menlo, "Apple SD Gothic Neo", "Noto Sans KR", monospace; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 #card .detail { font-size: 0.9375rem; font-weight: 600; }
 #card[data-grade="rare"] { background: var(--blue); color: #fff; }
@@ -116,6 +108,21 @@ body[data-state="ready"] .note:empty { display: none; }
 #card.open { animation: pop .4s cubic-bezier(.2,1.6,.4,1); }
 @keyframes tremble { from { transform: translate(-3px, 1px) rotate(-1deg); } to { transform: translate(3px, -1px) rotate(1deg); } }
 @keyframes pop { from { transform: scale(.7); } }
+
+/* 플레이 화면: 글씨 대신 화면 전체가 게이지 */
+main { position: relative; z-index: 1; }
+#fill, #field, #flash { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#fill { transform: scaleY(0); transform-origin: bottom; }
+#timer { position: fixed; inset: 0 0 auto; z-index: 3; height: 14px; background: var(--ink); transform-origin: left; }
+#field span { position: absolute; font-size: min(22vw, 13vh); line-height: 1; transform: translate(-50%, -50%); }
+#flash { z-index: 4; display: grid; place-items: center; background: #fff; font-size: min(60vw, 45vh); animation: flash .9s ease-out forwards; }
+@keyframes flash { 55% { opacity: 1; } to { opacity: 0; } }
+body[data-state="count"], body[data-state="play"] { background: var(--paper); }
+body:not([data-state="count"]):not([data-state="play"]) :is(#fill, #field, #timer) { display: none; }
+:is(body[data-state="count"], body[data-state="play"]) #hud { flex: 1; justify-content: center; align-items: center; }
+#percent { color: #fff; font-size: min(38vw, 30vh); font-weight: 900; line-height: 1; letter-spacing: -0.05em; -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
+body[data-state="play"] .note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fly.big { font-size: min(26vw, 16vh); }
 
 @media (max-height: 700px) {
   main { gap: 9px; }
@@ -138,6 +145,9 @@ body[data-state="ready"] .note:empty { display: none; }
 </style>
 </head>
 <body data-state="ready">
+<div id="fill"></div>
+<div id="field" aria-hidden="true"></div>
+<div id="timer" aria-hidden="true"></div>
 <main id="app">
   <section class="panel" id="ready">
     <h1>버그 털기</h1>
@@ -145,8 +155,7 @@ body[data-state="ready"] .note:empty { display: none; }
   </section>
 
   <section class="panel" id="hud" hidden>
-    <div class="score"><strong id="percent">0%</strong><span id="time">15.0초</span></div>
-    <div class="gauge" id="gauge" role="progressbar" aria-label="버그 털기 게이지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bar"></div></div>
+    <div id="percent" role="progressbar" aria-label="버그 털기 게이지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">0</div>
   </section>
 
   <section class="panel" id="result" hidden>
@@ -183,6 +192,7 @@ body[data-state="ready"] .note:empty { display: none; }
   <p class="note" id="note" role="status"></p>
 </main>
 <div id="sky" aria-hidden="true"></div>
+<div id="flash" aria-hidden="true" hidden>🎉</div>
 
 <script>
 "use strict";
@@ -254,6 +264,15 @@ const rows = LINES.map(() => {
   $("code").append(row);
   return row;
 });
+// 플레이 화면의 큰 벌레 8마리: [가로 %, 세로 %]
+const bigBugs = [[20, 14], [78, 17], [50, 26], [15, 38], [85, 44], [18, 64], [80, 68], [50, 72]].map(([x, y], i) => {
+  const bug = document.createElement("span");
+  bug.textContent = BUGS[i % BUGS.length];
+  bug.style.left = x + "%";
+  bug.style.top = y + "%";
+  $("field").append(bug);
+  return bug;
+});
 const say = (text) => { $("note").textContent = text; };
 function buzz(pattern) {
   if (navigator.vibrate && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(pattern);
@@ -267,19 +286,21 @@ function setState(next) {
   $("ready").hidden = $("ready-actions").hidden = next !== "ready";
   $("hud").hidden = $("play-actions").hidden = !playing;
   $("result").hidden = $("end-actions").hidden = !done;
-  $("code").hidden = next === "win";
+  $("code").hidden = next === "win" || playing;
   $("card").hidden = $("copy-row").hidden = next !== "win";
 }
 
 function draw(now = 0) {
   const whole = Math.floor(gauge);
-  $("percent").textContent = whole + "%";
-  $("time").textContent = left.toFixed(1) + "초";
-  $("gauge").setAttribute("aria-valuenow", whole);
-  $("bar").style.transform = `scaleX(${gauge / 100})`;
+  $("percent").textContent = whole;
+  $("percent").setAttribute("aria-valuenow", whole);
+  $("fill").style.transform = `scaleY(${gauge / 100})`;
+  $("fill").style.background = `hsl(${gauge * 1.35} 85% 52%)`;   // 빨강에서 초록으로
+  $("timer").style.transform = `scaleX(${left / LIMIT})`;
   const count = Math.floor(gauge / 100 * LINES.length);
   if (count !== fixed) {
     fixed = count;
+    bigBugs.forEach((bug, i) => { bug.hidden = i < count; });   // 남은 벌레 수가 곧 진행도
     rows.forEach((row, i) => {
       const good = i < count;
       row.className = good ? "good" : "bad";
@@ -288,33 +309,25 @@ function draw(now = 0) {
     });
   }
   const move = state === "play" && !calm.matches ? jolt : 0;
-  $("code").style.transform = move ? `translate(${Math.sin(now / 17) * 11 * move}px, ${Math.cos(now / 23) * 6 * move}px) rotate(${Math.sin(now / 29) * 2.2 * move}deg)` : "";
+  $("field").style.transform = $("percent").style.transform = move ? `translate(${Math.sin(now / 17) * 11 * move}px, ${Math.cos(now / 23) * 6 * move}px) rotate(${Math.sin(now / 29) * 2.2 * move}deg)` : "";
 }
 
-function launchBug() {
-  if (calm.matches || $("sky").childElementCount > 22) return;
-  const row = rows[Math.min(fixed < 0 ? 0 : fixed, rows.length - 1)].getBoundingClientRect();
+function launchBug() {   // 흔들 때마다 큰 벌레가 화면 밖으로 튕겨 나감
+  if (calm.matches || $("sky").childElementCount > 14) return;
+  const from = bigBugs[Math.min(Math.max(fixed, 0), bigBugs.length - 1)];
   const bug = document.createElement("div");
   const icon = document.createElement("i");
-  bug.className = "fly";
-  icon.textContent = pick(BUGS);
+  bug.className = "fly big";
+  icon.textContent = from.textContent;
   bug.append(icon);
-  const talks = hits % 4 === 1;   // 네 번에 한 번은 변명하며 날아감
-  if (talks) {
-    const excuse = document.createElement("b");
-    excuse.textContent = EXCUSES[excuseTurn++ % EXCUSES.length];
-    bug.append(excuse);
-  }
   const side = Math.random() < 0.5 ? -1 : 1;
-  bug.style.left = row.left + row.width * (talks ? 0.1 + Math.random() * 0.25 : 0.25 + Math.random() * 0.35) + "px";
-  bug.style.top = row.top + "px";
-  // 말하는 벌레는 읽을 수 있게 화면 안에서 천천히 위로
-  bug.style.setProperty("--x", side * (talks ? 24 : innerWidth * 0.5 + Math.random() * 160) + "px");
-  bug.style.setProperty("--y", -60 - Math.random() * innerHeight * 0.5 + "px");
+  bug.style.left = `calc(${from.style.left} - 11vw)`;
+  bug.style.top = `calc(${from.style.top} - 6vh)`;
+  bug.style.setProperty("--x", side * innerWidth * (0.8 + Math.random() * 0.5) + "px");
+  bug.style.setProperty("--y", (Math.random() - 0.7) * innerHeight + "px");
   bug.style.setProperty("--r", side * (360 + Math.random() * 720) + "deg");
-  if (talks) bug.style.animationDuration = "1.5s";
   $("sky").append(bug);
-  setTimeout(() => bug.remove(), talks ? 1500 : 950);
+  setTimeout(() => bug.remove(), 950);
 }
 
 /* ── 효과음: 소리 파일 없이 브라우저가 직접 만듦 ── */
@@ -438,7 +451,7 @@ async function start(wanted) {
     if (mine !== round) return;
   }
   if (mode === "shake" && !sensorWorks) useButton("흔들기 신호가 없어서 버튼으로 해요.");
-  $("pump").textContent = mode === "shake" ? "흔들어요! (눌러도 돼요)" : "마구 누르기!";
+  $("pump").textContent = mode === "shake" ? "흔들어!" : "마구 눌러!";
   setState("play");
   SOUND.go();
   $("pump").focus({ preventScroll: true });
@@ -484,6 +497,10 @@ async function finish(won) {
   scrollTo(0, 0);
 
   if (won) {
+    if (!calm.matches) {   // 화면 전체 번쩍 + 🎉
+      $("flash").hidden = false;
+      setTimeout(() => { $("flash").hidden = true; }, 900);
+    }
     const grade = drawGrade(seconds);
     subject = pick(COMMITS[grade]);
     detail = `${mode === "shake" ? "흔들기" : "버튼"} ${hits}번으로 ${seconds.toFixed(1)}초 만에 버그를 다 털어 냄`;
@@ -509,7 +526,7 @@ async function finish(won) {
   } else {
     const remain = LINES.length - Math.floor(gauge / 100 * LINES.length);
     $("result-title").textContent = "버그가 이겼어요";
-    $("result-text").textContent = `벌레 ${remain}마리가 눌러앉았어요. 멈추면 기어 돌아오니까 쉬지 말고 흔들어요.`;
+    $("result-text").textContent = `남은 벌레 ${remain}마리: "${EXCUSES[excuseTurn++ % EXCUSES.length]}"`;
     buzz(200);
     SOUND.lose();
     await wait(700);
